@@ -1,156 +1,173 @@
-import time
+from controller.types import ActionType, AppState, CommandType, MenuAction, MenuId, UserCommand
 import model.dino_game as dino_game_module
+from model.enums import GameEvent
 from model.observer import Observer
 from model.shop import Shop
 
-MAIN_MENU = ["shop", "play", "sleep", "exit"]
-DEATH_MENU = ["resurrect", "exit"]
-SLEEP_MENU = ["wake", "exit"]
+MAIN_MENU = [
+    MenuAction(ActionType.SHOP),
+    MenuAction(ActionType.PLAY),
+    MenuAction(ActionType.SLEEP),
+    MenuAction(ActionType.EXIT),
+]
+DEATH_MENU = [
+    MenuAction(ActionType.RESURRECT),
+    MenuAction(ActionType.EXIT),
+]
+SLEEP_MENU = [
+    MenuAction(ActionType.WAKE),
+    MenuAction(ActionType.EXIT),
+]
+
 
 class GameController(Observer):
 
-    def __init__(
-        self,
-        model,
-        view,
-        shop=None,
-        ask_name_on_start=False,
-        track_width=58,
-        event_driven=False,
-    ):
+    def __init__(self, model, view, shop=None, ask_name_on_start=False):
         self.model = model
         self.view = view
         self.shop = shop or Shop(model)
         self.ask_name_on_start = ask_name_on_start
-        self.track_width = track_width
-        self.event_driven = event_driven
 
-        self.main_menu = list(MAIN_MENU)
-        self.shop_menu = [f"buy:{item_id}" for item_id in self.shop.items] + ["skins", "back"]
-        self.skins_menu = [f"skin:{skin_id}" for skin_id in self.shop.skin_prices] + ["back"]
-        self.death_menu = list(DEATH_MENU)
-        self.sleep_menu = list(SLEEP_MENU)
+        self._menus: dict[MenuId, list[MenuAction]] = {
+            MenuId.MAIN: list(MAIN_MENU),
+            MenuId.SHOP: (
+                [MenuAction(ActionType.BUY_ITEM, item_id) for item_id in self.shop.items]
+                + [MenuAction(ActionType.SKINS), MenuAction(ActionType.BACK)]
+            ),
+            MenuId.SKINS: (
+                [MenuAction(ActionType.SELECT_SKIN, skin_id) for skin_id in self.shop.skin_prices]
+                + [MenuAction(ActionType.BACK)]
+            ),
+            MenuId.DEATH: list(DEATH_MENU),
+            MenuId.SLEEP: list(SLEEP_MENU),
+        }
 
         if not model.is_alive:
-            self.menu = self.death_menu
+            self.menu_id = MenuId.DEATH
         elif model.is_sleeping:
-            self.menu = self.sleep_menu
+            self.menu_id = MenuId.SLEEP
         else:
-            self.menu = self.main_menu
+            self.menu_id = MenuId.MAIN
+
         self.selected_idx = 0
+        self.state = AppState.MENU
         self.running = False
+        self._closed = False
         self.active_minigame = None
-        self._last_tick = time.monotonic()
 
         self.model.add_observer(self)
 
-    def update(self, event_name, data=None):
-        if event_name == "pet_died":
-            self._open_menu(self.death_menu)
-        elif event_name == "pet_resurrected":
-            self._open_menu(self.main_menu)
-        elif event_name == "action_sleep":
-            self._open_menu(self.sleep_menu)
-        elif event_name == "action_wake_up" and self.model.is_alive:
-            self._open_menu(self.main_menu)
+    @property
+    def menu(self) -> list[MenuAction]:
+        return self._menus[self.menu_id]
 
-    def start(self):
+    def update(self, event_name, data=None):
+        if event_name == GameEvent.PET_DIED:
+            self._open_menu(MenuId.DEATH)
+        elif event_name == GameEvent.PET_RESURRECTED:
+            self._open_menu(MenuId.MAIN)
+        elif event_name == GameEvent.ACTION_SLEEP:
+            self._open_menu(MenuId.SLEEP)
+        elif event_name == GameEvent.ACTION_WAKE_UP and self.model.is_alive:
+            self._open_menu(MenuId.MAIN)
+
+    def run(self):
+        self.view.start_loop(
+            on_start=self._on_start,
+            on_tick=self._on_tick,
+            on_command=self.handle_command,
+            on_close=self._on_close,
+        )
+
+    def _on_start(self):
         self.running = True
+        self._closed = False
         self._show_menu()
         if self.ask_name_on_start:
             self._prompt_pet_name(is_resurrection=False)
-        self._last_tick = time.monotonic()
 
-    def step(self):
-        if not self.running:
-            return False
-        if self.active_minigame is not None:
-            still_going = self.step_minigame()
-            if not still_going and self.active_minigame is not None:
-                self.finish_minigame_session(aborted=False)
-            return self.running
-
-        dt = self._tick()
-        render = getattr(self.view, "render", None)
-        if callable(render):
-            render(dt)
-        return self.running
-
-    def finish(self):
-        self.running = False
-        self.model.save_state()
-
-    def run(self):
-        try:
-            self.start()
-            while self.running:
-                command = self.view.get_command()
-                dt = self._tick()
-                if command:
-                    self.handle_command(command)
-                if self.running:
-                    render = getattr(self.view, "render", None)
-                    if callable(render):
-                        render(dt)
-        finally:
-            self.finish()
-
-    def _tick(self):
-        now = time.monotonic()
-        dt = now - self._last_tick
-        self._last_tick = now
+    def _on_tick(self, dt: float):
+        if not self.running or dt <= 0:
+            return
         self.model.pass_time(dt)
-        return dt
+        if self.state == AppState.MINIGAME and self.active_minigame is not None:
+            if not self.model.is_alive:
+                self._finish_minigame(aborted=True)
+                return
+            self.active_minigame.update(dt)
+            if self.active_minigame is not None and self.active_minigame.is_game_over:
+                self._finish_minigame(aborted=False)
 
-    def handle_command(self, command):
-        if command == "NEXT":
-            self._move(1)
-        elif command == "PREV":
-            self._move(-1)
-        elif command == "CONFIRM":
-            self._execute(self.menu[self.selected_idx])
-        elif command == "BACK":
-            self._go_back()
-        elif command in ("EXIT", "QUIT"):
+    def handle_command(self, command: UserCommand):
+        if not self.running or not isinstance(command, UserCommand):
+            return
+
+        if command.kind == CommandType.EXIT:
             self.request_exit()
-        elif isinstance(command, tuple) and len(command) == 2:
-            kind, arg = command
-            if kind == "HOVER":
-                self.hover_item(arg)
-            elif kind == "SELECT":
-                self.select_item(arg)
-            elif kind in ("EXECUTE", "ACTION"):
-                self.execute_action(arg)
+            return
 
-    def hover_item(self, idx):
+        if self.state == AppState.MINIGAME:
+            if command.kind == CommandType.JUMP and self.active_minigame is not None:
+                self.active_minigame.jump()
+            elif command.kind in (CommandType.QUIT_MINIGAME, CommandType.BACK):
+                self._finish_minigame(aborted=True)
+            return
+
+        if command.kind == CommandType.NEXT:
+            self._move(1)
+        elif command.kind == CommandType.PREV:
+            self._move(-1)
+        elif command.kind == CommandType.CONFIRM:
+            self._execute(self.menu[self.selected_idx])
+        elif command.kind == CommandType.BACK:
+            self._go_back()
+        elif command.kind == CommandType.HOVER:
+            self._hover_item(command.payload)
+        elif command.kind == CommandType.SELECT:
+            self._select_item(command.payload)
+        elif command.kind == CommandType.EXECUTE:
+            self._execute_action(command.payload)
+
+    def _hover_item(self, idx):
         if isinstance(idx, int) and 0 <= idx < len(self.menu) and idx != self.selected_idx:
             self.selected_idx = idx
             self._show_menu()
 
-    def select_item(self, idx):
+    def _select_item(self, idx):
         if isinstance(idx, int) and 0 <= idx < len(self.menu):
             self.selected_idx = idx
             self._show_menu()
             self._execute(self.menu[self.selected_idx])
 
-    def execute_action(self, action):
-        if action == "exit":
-            self.request_exit()
-            return
-        if action in self.menu:
-            self.select_item(self.menu.index(action))
+    def _execute_action(self, action):
+        if isinstance(action, MenuAction):
+            if action.kind == ActionType.EXIT:
+                self.request_exit()
+                return
+            if action in self.menu:
+                self._select_item(self.menu.index(action))
 
     def request_exit(self):
-        if self.active_minigame is not None:
-            self.finish_minigame_session(aborted=True)
+        if self.state == AppState.MINIGAME and self.active_minigame is not None:
+            self._finish_minigame(aborted=True)
         self.running = False
+        self.view.stop_loop()
 
-    def _execute(self, action):
-        if action == "exit":
-            self.running = False
+    def _on_close(self):
+        if self._closed:
+            return
+        self._closed = True
+        if self.state == AppState.MINIGAME and self.active_minigame is not None:
+            self._finish_minigame(aborted=True)
+        self.running = False
+        self.model.save_state()
+
+    def _execute(self, action: MenuAction):
+        if action.kind == ActionType.EXIT:
+            self.request_exit()
             return
 
-        if action == "resurrect":
+        if action.kind == ActionType.RESURRECT:
             self.model.resurrect()
             self._prompt_pet_name(is_resurrection=True)
             return
@@ -158,118 +175,67 @@ class GameController(Observer):
         if not self.model.is_alive:
             return
 
-        if action == "shop":
-            self._open_menu(self.shop_menu)
-        elif action == "back":
+        if action.kind == ActionType.SHOP:
+            self._open_menu(MenuId.SHOP)
+        elif action.kind == ActionType.BACK:
             self._go_back()
-        elif action == "skins":
-            self._open_menu(self.skins_menu)
-        elif action.startswith("skin:"):
-            skin_id = action[len("skin:"):]
-            if self.model.owns_skin(skin_id):
-                self.model.equip_skin(skin_id)
+        elif action.kind == ActionType.SKINS:
+            self._open_menu(MenuId.SKINS)
+        elif action.kind == ActionType.SELECT_SKIN and action.target is not None:
+            if self.model.owns_skin(action.target):
+                self.model.equip_skin(action.target)
             else:
-                self.shop.buy_skin(skin_id)
-        elif action == "play":
+                self.shop.buy_skin(action.target)
+        elif action.kind == ActionType.PLAY:
             if self.model.start_play():
-                if self.event_driven:
-                    self.start_minigame_session()
-                else:
-                    self._play_minigame()
-        elif action == "sleep":
+                self._start_minigame()
+        elif action.kind == ActionType.SLEEP:
             self.model.start_sleep()
-        elif action == "wake":
+        elif action.kind == ActionType.WAKE:
             self.model.wake_up()
-        elif action.startswith("buy:"):
-            self.shop.buy(action[len("buy:"):])
+        elif action.kind == ActionType.BUY_ITEM and action.target is not None:
+            self.shop.buy(action.target)
 
-    def start_minigame_session(self):
-        game = dino_game_module.DinoGame(
-            track_width=self.track_width,
-            high_score=self.model.high_score,
-        )
+    def _start_minigame(self):
+        game = dino_game_module.DinoGame(high_score=self.model.high_score)
         self.active_minigame = game
-        self.view.start_minigame(game)
-        self._tick()
-        return game
+        self.state = AppState.MINIGAME
+        self.view.open_minigame(game)
 
-    def handle_minigame_command(self, cmd):
-        if self.active_minigame is None:
-            return False
-        if cmd in ("QUIT", "EXIT"):
-            if cmd == "EXIT":
-                self.running = False
-            return False
-        if cmd == "JUMP":
-            self.active_minigame.jump()
-        return True
-
-    def step_minigame(self):
-        game = self.active_minigame
-        if game is None or game.is_game_over:
-            return False
-        dt = self._tick()
-        if not self.model.is_alive:
-            return False
-        game.update(dt)
-        self.view.draw_minigame(game)
-        return not game.is_game_over
-
-    def finish_minigame_session(self, aborted=False):
+    def _finish_minigame(self, aborted: bool):
         game = self.active_minigame
         if game is None:
             return
         self.active_minigame = None
+        self.state = AppState.MENU
 
         self.model.record_minigame_result(game.score)
 
         if not aborted and game.is_game_over and self.model.is_alive:
-            result = self.view.show_minigame_game_over(game)
-            if result in ("EXIT", "QUIT"):
-                self.running = False
-            self._tick()
+            self.view.show_minigame_game_over(game)
 
-        self.view.end_minigame()
+        self.view.close_minigame()
         self._show_menu()
 
-    def _play_minigame(self):
-        game = self.start_minigame_session()
-        aborted = False
-
-        while not game.is_game_over:
-            cmd = self.view.get_minigame_command()
-            if not self.handle_minigame_command(cmd):
-                aborted = True
-                break
-            if not self.step_minigame():
-                break
-
-        self.finish_minigame_session(aborted=aborted)
-
     def _prompt_pet_name(self, is_resurrection=False):
-        ask = getattr(self.view, "ask_pet_name", None)
-        if ask is None:
-            return
-        new_name = ask(self.model.name, is_resurrection=is_resurrection)
+        new_name = self.view.ask_pet_name(self.model.name, is_resurrection=is_resurrection)
         if new_name and new_name.strip():
             self.model.rename(new_name)
-        self._last_tick = time.monotonic()
 
     def _go_back(self):
-        if self.menu is self.skins_menu:
-            self._open_menu(self.shop_menu)
-        elif self.menu is self.shop_menu:
-            self._open_menu(self.main_menu)
+        if self.menu_id == MenuId.SKINS:
+            self._open_menu(MenuId.SHOP)
+        elif self.menu_id == MenuId.SHOP:
+            self._open_menu(MenuId.MAIN)
 
     def _move(self, direction):
         self.selected_idx = (self.selected_idx + direction) % len(self.menu)
         self._show_menu()
 
-    def _open_menu(self, menu):
-        self.menu = menu
+    def _open_menu(self, menu_id: MenuId):
+        self.menu_id = menu_id
         self.selected_idx = 0
         self._show_menu()
 
     def _show_menu(self):
-        self.view.show_menu(self.menu, self.selected_idx)
-
+        self.view.show_menu(self.menu_id, self.menu, self.selected_idx)

@@ -1,9 +1,10 @@
-DEFAULT_SKIN = "classic"
+from model.enums import SkinId
+
+DEFAULT_SKIN = SkinId.CLASSIC
 
 SKIN_PRICES = {
-    DEFAULT_SKIN: 0,
-    "kotek": 100,
-    "krolik": 200,
-    "robot": 350,
+    SkinId.CLASSIC: 0,
+    SkinId.KOTEK: 100,
+    SkinId.KROLIK: 200,
+    SkinId.ROBOT: 350,
 }
-

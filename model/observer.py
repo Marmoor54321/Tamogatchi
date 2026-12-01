@@ -10,6 +10,10 @@ class Observable:
         if observer not in self._observers:
             self._observers.append(observer)
 
+    def remove_observer(self, observer: Observer):
+        if observer in self._observers:
+            self._observers.remove(observer)
+
     def notify_observers(self, event_name, data=None):
-        for observer in self._observers:
+        for observer in list(self._observers):
             observer.update(event_name, data)

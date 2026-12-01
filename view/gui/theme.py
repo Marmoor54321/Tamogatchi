@@ -1,3 +1,6 @@
+from controller.types import ActionType
+from view.common import MessageStyle
+
 BG_APP = "#111622"
 BG_PANEL = "#1A2234"
 BG_PANEL_INNER = "#141B2B"
@@ -10,14 +13,14 @@ TEXT_SECONDARY = "#94A3B8"
 TEXT_MUTED = "#64748B"
 
 STYLE_COLORS = {
-    "good": "#22C55E",
-    "info": "#38BDF8",
-    "warn": "#F59E0B",
-    "bad": "#EF4444",
-    "sleepy": "#818CF8",
-    "money": "#FACC15",
-    "text": TEXT_PRIMARY,
-    "hint": TEXT_SECONDARY,
+    MessageStyle.GOOD: "#22C55E",
+    MessageStyle.INFO: "#38BDF8",
+    MessageStyle.WARN: "#F59E0B",
+    MessageStyle.BAD: "#EF4444",
+    MessageStyle.SLEEPY: "#818CF8",
+    MessageStyle.MONEY: "#FACC15",
+    MessageStyle.TEXT: TEXT_PRIMARY,
+    MessageStyle.HINT: TEXT_SECONDARY,
 }
 
 BTN_NORMAL_BG = "#242F49"
@@ -32,7 +35,7 @@ BTN_DISABLED_BG = "#1D2436"
 BTN_DISABLED_FG = "#64748B"
 BTN_DISABLED_SELECTED_BG = "#475569"
 
-RED_ACTIONS = frozenset({"exit", "back"})
+RED_ACTIONS = frozenset({ActionType.EXIT, ActionType.BACK})
 BTN_RED_BG = "#C62828"
 BTN_RED_HOVER = "#E53935"
 BTN_RED_SELECTED_BG = "#EF4444"
@@ -48,12 +51,14 @@ FONT_SMALL = (FONT_FAMILY, 9)
 FONT_HINT = (FONT_FAMILY, 9)
 FONT_MONO = ("Consolas", 10, "bold")
 
+
 def stat_color(value: float) -> str:
     if value >= 60:
         return "#22C55E"
     if value >= 30:
         return "#F59E0B"
     return "#EF4444"
+
 
 def interpolate_hex(color_a: str, color_b: str, t: float) -> str:
     t = max(0.0, min(1.0, t))
@@ -63,4 +68,3 @@ def interpolate_hex(color_a: str, color_b: str, t: float) -> str:
     g = round(ga + (gb - ga) * t)
     b = round(ba + (bb - ba) * t)
     return f"#{r:02x}{g:02x}{b:02x}"
-

@@ -1,5 +1,6 @@
 import tkinter as tk
 from model.pet import Pet
+from view.common import MessageStyle, UiText
 from view.gui import theme
 
 def _center_over(win: tk.Toplevel, parent: tk.Misc, width: int, height: int):
@@ -120,14 +121,14 @@ class GameOverDialog(tk.Toplevel):
         self.transient(parent)
         self.resizable(False, False)
         self.configure(bg=theme.BG_PANEL)
-        self.title("Koniec gry!")
+        self.title(UiText.GAME_OVER.value.title())
 
         body = tk.Frame(self, bg=theme.BG_PANEL, padx=24, pady=20)
         body.pack(fill="both", expand=True)
 
         tk.Label(
-            body, text="KONIEC GRY!", font=("Segoe UI", 16, "bold"),
-            bg=theme.BG_PANEL, fg=theme.STYLE_COLORS["bad"],
+            body, text=UiText.GAME_OVER.value, font=("Segoe UI", 16, "bold"),
+            bg=theme.BG_PANEL, fg=theme.STYLE_COLORS[MessageStyle.BAD],
         ).pack(pady=(0, 12))
 
         card = tk.Frame(body, bg=theme.BG_PANEL_INNER, padx=16, pady=12)
@@ -135,10 +136,10 @@ class GameOverDialog(tk.Toplevel):
 
         tk.Label(
             card, text=f"Przeskoczone przeszkody: {game.score}",
-            font=theme.FONT_BODY_BOLD, bg=theme.BG_PANEL_INNER, fg=theme.STYLE_COLORS["info"], anchor="w",
+            font=theme.FONT_BODY_BOLD, bg=theme.BG_PANEL_INNER, fg=theme.STYLE_COLORS[MessageStyle.INFO], anchor="w",
         ).pack(fill="x", pady=2)
 
-        money_color = theme.STYLE_COLORS["good"] if game.money_earned > 0 else theme.TEXT_PRIMARY
+        money_color = theme.STYLE_COLORS[MessageStyle.GOOD] if game.money_earned > 0 else theme.TEXT_PRIMARY
         tk.Label(
             card, text=f"Zdobyte monety: +{game.money_earned}$",
             font=theme.FONT_BODY_BOLD, bg=theme.BG_PANEL_INNER, fg=money_color, anchor="w",
@@ -152,12 +153,12 @@ class GameOverDialog(tk.Toplevel):
         if game.is_new_high_score and game.score > 0:
             tk.Label(
                 body, text="★ NOWY REKORD! GRATULACJE! ★",
-                font=theme.FONT_SUBTITLE, bg=theme.BG_PANEL, fg=theme.STYLE_COLORS["money"],
+                font=theme.FONT_SUBTITLE, bg=theme.BG_PANEL, fg=theme.STYLE_COLORS[MessageStyle.MONEY],
             ).pack(pady=(0, 10))
 
         tk.Button(
             body,
-            text="Wróć do menu",
+            text=UiText.BACK_TO_MENU.value,
             font=theme.FONT_BODY_BOLD,
             bg=theme.BTN_RED_BG,
             fg=theme.BTN_RED_FG,

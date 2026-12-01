@@ -1,6 +1,7 @@
 from model.pet import Pet
-from view.console.keys import RESIZE, read_text_key
+from view.console.keys import RESIZE, TextKey, read_text_key
 from view.console.layout import SCREEN_H, SCREEN_W
+
 
 class NameDialog:
 
@@ -45,12 +46,11 @@ class NameDialog:
             if key == RESIZE:
                 if redraw_bg:
                     redraw_bg()
-            elif key == "CONFIRM":
+            elif key == TextKey.CONFIRM:
                 return text.strip()
-            elif key == "CANCEL":
+            elif key == TextKey.CANCEL:
                 return None
-            elif key == "BACKSPACE":
+            elif key == TextKey.BACKSPACE:
                 text = text[:-1]
-            elif key is not None and len(text) < Pet.MAX_NAME_LENGTH:
+            elif isinstance(key, str) and len(text) < Pet.MAX_NAME_LENGTH:
                 text += key
-

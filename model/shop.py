@@ -1,8 +1,10 @@
 from dataclasses import dataclass, field
 
+from model.enums import GameEvent, ItemId, StatType
 from model.skins import SKIN_PRICES
 
-STATS = ("hunger", "energy", "happiness", "health")
+STATS = tuple(StatType)
+
 
 @dataclass(frozen=True)
 class Item:
@@ -17,13 +19,15 @@ class Item:
         if self.price < 0:
             raise ValueError(f"Przedmiot {self.name!r}: cena nie może być ujemna")
 
+
 SHOP_ITEMS = {
-    "jablko": Item("Jablko", price=10, effects={"hunger": 20, "energy": 5}),
-    "burger": Item("Burger", price=30, effects={"hunger": 60, "energy": -10}),
-    "kawa": Item("Kawa", price=20, effects={"hunger": 5, "energy": 40}), 
-    "lek": Item("Lek", price=50, effects={"health": 30, "happiness": -5}),
-    "lody": Item("Lody", price=20, effects={"hunger": 10, "health": -3, "happiness": 10}),
+    ItemId.JABLKO: Item("Jablko", price=10, effects={StatType.HUNGER: 20, StatType.ENERGY: 5}),
+    ItemId.BURGER: Item("Burger", price=30, effects={StatType.HUNGER: 60, StatType.ENERGY: -10}),
+    ItemId.KAWA: Item("Kawa", price=20, effects={StatType.HUNGER: 5, StatType.ENERGY: 40}),
+    ItemId.LEK: Item("Lek", price=50, effects={StatType.HEALTH: 30, StatType.HAPPINESS: -5}),
+    ItemId.LODY: Item("Lody", price=20, effects={StatType.HUNGER: 10, StatType.HEALTH: -3, StatType.HAPPINESS: 10}),
 }
+
 
 class Shop:
 
@@ -41,10 +45,10 @@ class Shop:
         if item is None or not self.pet.is_alive:
             return False
         if not self.pet.spend(item.price):
-            self.pet.notify_observers("action_buy_fail", item_id)
+            self.pet.notify_observers(GameEvent.ACTION_BUY_FAIL, item_id)
             return False
         self.pet.apply_effects(item.effects)
-        self.pet.notify_observers("action_buy_success", item_id)
+        self.pet.notify_observers(GameEvent.ACTION_BUY_SUCCESS, item_id)
         return True
 
     def can_afford_skin(self, skin_id):
@@ -56,9 +60,8 @@ class Shop:
         if self.pet.owns_skin(skin_id):
             return self.pet.equip_skin(skin_id)
         if not self.pet.spend(self.skin_prices[skin_id]):
-            self.pet.notify_observers("action_skin_buy_fail", skin_id)
+            self.pet.notify_observers(GameEvent.ACTION_SKIN_BUY_FAIL, skin_id)
             return False
         self.pet.unlock_skin(skin_id)
-        self.pet.notify_observers("action_skin_bought", skin_id)
+        self.pet.notify_observers(GameEvent.ACTION_SKIN_BOUGHT, skin_id)
         return True
-

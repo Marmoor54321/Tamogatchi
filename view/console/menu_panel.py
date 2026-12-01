@@ -1,30 +1,35 @@
-from view.common import ACTION_LABELS, action_label, describe_action, is_action_available
+from controller.types import ActionType, MenuId
+from view.common import MENU_TITLES, UiText, action_label, describe_action, is_action_available
 from view.console.layout import MENU_BOX
 from view.console.panel import Panel
 
 MENU_SPACING = 16
 
+
 class MenuPanel(Panel):
 
     def __init__(self, canvas, pet, shop):
-        super().__init__(canvas, MENU_BOX, "Menu")
+        super().__init__(canvas, MENU_BOX, UiText.MENU.value)
         self.pet = pet
         self.shop = shop
+        self.menu_id = MenuId.MAIN
         self.items = []
         self.selected_idx = 0
         self.scroll = 0
 
-    def set_items(self, items, selected_idx):
-        if items is not self.items:
+    def set_items(self, menu_id, items, selected_idx):
+        if menu_id != self.menu_id or items is not self.items:
             self.scroll = 0
+        self.menu_id = menu_id
+        self.title = MENU_TITLES.get(menu_id, UiText.MENU.value)
         self.items = items
         self.selected_idx = selected_idx
 
     def hovered_skin(self):
         if 0 <= self.selected_idx < len(self.items):
             action = self.items[self.selected_idx]
-            if action.startswith("skin:"):
-                return action[len("skin:"):]
+            if action.kind == ActionType.SELECT_SKIN:
+                return action.target
         return None
 
     def describe_hovered(self):
@@ -91,4 +96,3 @@ class MenuPanel(Panel):
 
     def is_available(self, action):
         return is_action_available(action, self.pet, self.shop)
-

@@ -1,8 +1,10 @@
 import json
 import os
 from datetime import datetime
+from model.enums import GameEvent, PetField, PetMood, SkinId, StatType
 from model.observer import Observable
-from model.skins import SKIN_PRICES, DEFAULT_SKIN
+from model.skins import DEFAULT_SKIN, SKIN_PRICES
+
 
 class Pet(Observable):
     HUNGER_DROP_PER_SEC = 1 / 5
@@ -39,26 +41,26 @@ class Pet(Observable):
 
     def _snapshot(self):
         return {
-            "name": self.name,
-            "is_alive": self.is_alive,
-            "is_sleeping": self.is_sleeping,
-            "money": self.money,
-            "high_score": self.high_score,
-            "active_skin": self.active_skin,
-            "owned_skins": frozenset(self.owned_skins),
-            "hunger": self.hunger,
-            "energy": self.energy,
-            "happiness": self.happiness,
-            "health": self.health,
-            "mood": self.mood,
-            "can_play": self.can_play(),
+            PetField.NAME: self.name,
+            PetField.IS_ALIVE: self.is_alive,
+            PetField.IS_SLEEPING: self.is_sleeping,
+            PetField.MONEY: self.money,
+            PetField.HIGH_SCORE: self.high_score,
+            PetField.ACTIVE_SKIN: self.active_skin,
+            PetField.OWNED_SKINS: frozenset(self.owned_skins),
+            PetField.HUNGER: self.hunger,
+            PetField.ENERGY: self.energy,
+            PetField.HAPPINESS: self.happiness,
+            PetField.HEALTH: self.health,
+            PetField.MOOD: self.mood,
+            PetField.CAN_PLAY: self.can_play(),
         }
 
     def _collect_stats_diff(self):
         current = self._snapshot()
         prev = self._last_notified
         fields = {k for k, v in current.items() if prev.get(k) != v}
-        numeric = {"hunger", "energy", "happiness", "health"}
+        numeric = {PetField.HUNGER, PetField.ENERGY, PetField.HAPPINESS, PetField.HEALTH}
         rounded = {
             k for k in fields
             if (round(current[k]) != round(prev.get(k, 0)) if k in numeric else True)
@@ -69,7 +71,7 @@ class Pet(Observable):
     def _notify_stats_changed(self, force=False):
         diff = self._collect_stats_diff()
         if diff["fields"] or force:
-            self.notify_observers("stats_changed", diff)
+            self.notify_observers(GameEvent.STATS_CHANGED, diff)
 
     def _clamp(self, value):
         return max(0.0, min(100.0, float(value)))
@@ -94,8 +96,14 @@ class Pet(Observable):
         self.health = 0.0
         self.is_alive = False
         self.is_sleeping = False
-        self.notify_observers("pet_died", {"lost_money": lost_money, "lost_skins": lost_skins,
-                                           "lost_high_score": lost_high_score})
+        self.notify_observers(
+            GameEvent.PET_DIED,
+            {
+                "lost_money": lost_money,
+                "lost_skins": lost_skins,
+                "lost_high_score": lost_high_score,
+            },
+        )
 
     def _lose_belongings(self):
         self.money = 0
@@ -107,18 +115,19 @@ class Pet(Observable):
         self._apply_stat_changes({stat_name: amount}, force_notify=True)
 
     def feed(self):
-        if not self.is_alive: return
-        self._apply_stat_changes({"hunger": 30, "energy": 5}, force_notify=True)
-        self.notify_observers("action_feed")
+        if not self.is_alive:
+            return
+        self._apply_stat_changes({StatType.HUNGER: 30, StatType.ENERGY: 5}, force_notify=True)
+        self.notify_observers(GameEvent.ACTION_FEED)
 
     def start_sleep(self):
         if not self.is_alive or self.is_sleeping:
             return False
         if self.energy >= 100:
-            self.notify_observers("action_sleep_refused")
+            self.notify_observers(GameEvent.ACTION_SLEEP_REFUSED)
             return False
         self.is_sleeping = True
-        self.notify_observers("action_sleep")
+        self.notify_observers(GameEvent.ACTION_SLEEP)
         return True
 
     def wake_up(self):
@@ -129,10 +138,11 @@ class Pet(Observable):
 
     def _wake(self, rested):
         self.is_sleeping = False
-        self.notify_observers("action_wake_up", {"rested": rested})
+        self.notify_observers(GameEvent.ACTION_WAKE_UP, {"rested": rested})
 
     def play(self, score=0):
-        if not self.is_alive: return
+        if not self.is_alive:
+            return
         return self.record_minigame_result(score)
 
     def can_play(self):
@@ -142,12 +152,13 @@ class Pet(Observable):
         if not self.is_alive:
             return False
         if not self.can_play():
-            self.notify_observers("action_play_refused", self.MIN_ENERGY_TO_PLAY)
+            self.notify_observers(GameEvent.ACTION_PLAY_REFUSED, self.MIN_ENERGY_TO_PLAY)
             return False
         return True
 
     def record_minigame_result(self, score: int = 0):
-        if not self.is_alive: return 0
+        if not self.is_alive:
+            return 0
 
         money_earned = max(0, score) * self.MONEY_PER_OBSTACLE
         self.money += money_earned
@@ -157,16 +168,19 @@ class Pet(Observable):
             self.high_score = score
 
         self._apply_stat_changes(
-            {"happiness": 25, "energy": -15, "hunger": -15},
+            {StatType.HAPPINESS: 25, StatType.ENERGY: -15, StatType.HUNGER: -15},
             force_notify=True,
         )
 
-        self.notify_observers("action_play", {
-            "score": score,
-            "money": money_earned,
-            "high_score": self.high_score,
-            "is_new_record": is_new_record
-        })
+        self.notify_observers(
+            GameEvent.ACTION_PLAY,
+            {
+                "score": score,
+                "money": money_earned,
+                "high_score": self.high_score,
+                "is_new_record": is_new_record,
+            },
+        )
         return money_earned
 
     def resurrect(self):
@@ -177,7 +191,7 @@ class Pet(Observable):
         self.happiness = 100
         self.health = 100
         self.last_update = datetime.now()
-        self.notify_observers("pet_resurrected")
+        self.notify_observers(GameEvent.PET_RESURRECTED)
         self._notify_stats_changed(force=True)
 
     def rename(self, name):
@@ -185,7 +199,7 @@ class Pet(Observable):
         if not cleaned:
             return False
         self.name = cleaned
-        self.notify_observers("pet_renamed", self.name)
+        self.notify_observers(GameEvent.PET_RENAMED, self.name)
         return True
 
     def spend(self, amount):
@@ -198,16 +212,16 @@ class Pet(Observable):
         self._apply_stat_changes(effects, force_notify=True)
 
     @property
-    def mood(self):
+    def mood(self) -> PetMood:
         if not self.is_alive:
-            return "dead"
+            return PetMood.DEAD
         if self.is_sleeping:
-            return "asleep"
+            return PetMood.ASLEEP
         if self.energy < self.SLEEPY_THRESHOLD:
-            return "sleepy"
+            return PetMood.SLEEPY
         if self.happiness < self.SAD_THRESHOLD:
-            return "sad"
-        return "happy"
+            return PetMood.SAD
+        return PetMood.HAPPY
 
     def owns_skin(self, skin_id):
         return skin_id in self.owned_skins
@@ -215,22 +229,24 @@ class Pet(Observable):
     def unlock_skin(self, skin_id):
         if skin_id not in SKIN_PRICES:
             return False
-        self.owned_skins.add(skin_id)
-        self.active_skin = skin_id
+        self.owned_skins.add(SkinId(skin_id))
+        self.active_skin = SkinId(skin_id)
         return True
 
     def equip_skin(self, skin_id):
         if not self.is_alive or not self.owns_skin(skin_id):
             return False
-        self.active_skin = skin_id
-        self.notify_observers("action_skin_equipped", skin_id)
+        skin = SkinId(skin_id)
+        self.active_skin = skin
+        self.notify_observers(GameEvent.ACTION_SKIN_EQUIPPED, skin)
         return True
 
     def _seconds_until_low(self, value, drop_per_sec):
         return max(0.0, (value - self.LOW_STAT_THRESHOLD) / drop_per_sec)
 
     def pass_time(self, seconds):
-        if not self.is_alive or seconds <= 0: return
+        if not self.is_alive or seconds <= 0:
+            return
 
         if self.is_sleeping:
             until_rested = (100 - self.energy) / self.SLEEP_ENERGY_PER_SEC
@@ -281,13 +297,13 @@ class Pet(Observable):
             "is_sleeping": self.is_sleeping,
             "money": self.money,
             "high_score": self.high_score,
-            "owned_skins": sorted(self.owned_skins),
-            "active_skin": self.active_skin,
+            "owned_skins": sorted(str(s) for s in self.owned_skins),
+            "active_skin": str(self.active_skin),
             "hunger": self.hunger,
             "energy": self.energy,
             "happiness": self.happiness,
             "health": self.health,
-            "last_update": self.last_update.isoformat()
+            "last_update": self.last_update.isoformat(),
         }
         tmp_file = self.save_file + ".tmp"
         with open(tmp_file, "w") as f:
@@ -332,12 +348,24 @@ class Pet(Observable):
         self.happiness = state["happiness"]
         self.health = state["health"]
 
-        owned = {s for s in state["owned_skins"] if s in SKIN_PRICES}
+        owned = set()
+        for s in state["owned_skins"]:
+            try:
+                skin = SkinId(s)
+            except ValueError:
+                continue
+            if skin in SKIN_PRICES:
+                owned.add(skin)
         self.owned_skins = owned | {DEFAULT_SKIN}
-        active = state["active_skin"]
+
+        try:
+            active = SkinId(state["active_skin"])
+        except ValueError:
+            active = DEFAULT_SKIN
         self.active_skin = active if active in self.owned_skins else DEFAULT_SKIN
+
         if not self.is_alive:
-            self._lose_belongings()   # Martwy zwierzak w zapisie nie ma kasy, skórek ani rekordu
+            self._lose_belongings()
 
         if self.is_alive:
             time_diff = (datetime.now() - saved_time).total_seconds()
@@ -351,4 +379,3 @@ class Pet(Observable):
             os.replace(self.save_file, self.save_file + ".bad")
         except OSError:
             pass
-

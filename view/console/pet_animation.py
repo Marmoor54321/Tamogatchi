@@ -1,4 +1,6 @@
 import random
+from model.enums import PetMood
+
 
 class PetAnimator:
     BLINK_EVERY = (2.5, 5.5)
@@ -22,9 +24,9 @@ class PetAnimator:
 
     def frame(self, now, mood):
         self._catch_up(now)
-        blink = mood in ("happy", "sad") and self._next_blink <= now
-        hop = mood == "happy" and self._next_hop <= now
-        if mood == "asleep":
+        blink = mood in (PetMood.HAPPY, PetMood.SAD) and self._next_blink <= now
+        hop = mood == PetMood.HAPPY and self._next_hop <= now
+        if mood == PetMood.ASLEEP:
             zz = self.ZZ_FRAMES[int((now - self._start) / self.ZZ_STEP) % len(self.ZZ_FRAMES)]
         else:
             zz = "zZ"
@@ -33,11 +35,11 @@ class PetAnimator:
     def next_change(self, now, mood):
         self._catch_up(now)
         moments = []
-        if mood in ("happy", "sad"):
+        if mood in (PetMood.HAPPY, PetMood.SAD):
             moments += [self._next_blink, self._next_blink + self.BLINK_TIME]
-        if mood == "happy":
+        if mood == PetMood.HAPPY:
             moments += [self._next_hop, self._next_hop + self.HOP_TIME]
-        if mood == "asleep":
+        if mood == PetMood.ASLEEP:
             steps = int((now - self._start) / self.ZZ_STEP) + 1
             moments.append(self._start + steps * self.ZZ_STEP)
         future = [t - now for t in moments if t > now]

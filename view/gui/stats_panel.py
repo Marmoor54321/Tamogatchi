@@ -1,20 +1,23 @@
 import tkinter as tk
-from view.common import STAT_LABELS
+
+from model.enums import PetField, StatType
+from view.common import STAT_LABELS, MessageStyle, UiText
 from view.gui import theme
 
 STAT_DISPLAY_NAMES = {
-    "hunger": "Głód",
-    "energy": "Energia",
-    "happiness": "Szczęście",
-    "health": "Zdrowie",
+    StatType.HUNGER: "Głód",
+    StatType.ENERGY: "Energia",
+    StatType.HAPPINESS: "Szczęście",
+    StatType.HEALTH: "Zdrowie",
 }
 
 STAT_ICONS = {
-    "hunger": "🍖",
-    "energy": "⚡",
-    "happiness": "😊",
-    "health": "❤",
+    StatType.HUNGER: "🍖",
+    StatType.ENERGY: "⚡",
+    StatType.HAPPINESS: "😊",
+    StatType.HEALTH: "❤",
 }
+
 
 class StatsPanel(tk.Frame):
 
@@ -37,7 +40,7 @@ class StatsPanel(tk.Frame):
 
         header = tk.Label(
             self,
-            text="Statystyki",
+            text=UiText.STATS.value,
             font=theme.FONT_TITLE,
             bg=theme.BG_PANEL,
             fg=theme.TEXT_PRIMARY,
@@ -49,22 +52,34 @@ class StatsPanel(tk.Frame):
         top_row.pack(fill="x", pady=(0, 12))
 
         tk.Label(
-            top_row, text="💰 Kasa:", font=theme.FONT_BODY_BOLD,
-            bg=theme.BG_PANEL_INNER, fg=theme.TEXT_SECONDARY,
+            top_row,
+            text="💰 Kasa:",
+            font=theme.FONT_BODY_BOLD,
+            bg=theme.BG_PANEL_INNER,
+            fg=theme.TEXT_SECONDARY,
         ).pack(side="left")
         self.money_label = tk.Label(
-            top_row, text="", font=theme.FONT_MONO,
-            bg=theme.BG_PANEL_INNER, fg=theme.STYLE_COLORS["money"],
+            top_row,
+            text="",
+            font=theme.FONT_MONO,
+            bg=theme.BG_PANEL_INNER,
+            fg=theme.STYLE_COLORS[MessageStyle.MONEY],
         )
         self.money_label.pack(side="left", padx=(6, 18))
 
         tk.Label(
-            top_row, text="🏆 Rekord:", font=theme.FONT_BODY_BOLD,
-            bg=theme.BG_PANEL_INNER, fg=theme.TEXT_SECONDARY,
+            top_row,
+            text="🏆 Rekord:",
+            font=theme.FONT_BODY_BOLD,
+            bg=theme.BG_PANEL_INNER,
+            fg=theme.TEXT_SECONDARY,
         ).pack(side="left")
         self.record_label = tk.Label(
-            top_row, text="", font=theme.FONT_MONO,
-            bg=theme.BG_PANEL_INNER, fg=theme.STYLE_COLORS["good"],
+            top_row,
+            text="",
+            font=theme.FONT_MONO,
+            bg=theme.BG_PANEL_INNER,
+            fg=theme.STYLE_COLORS[MessageStyle.GOOD],
         )
         self.record_label.pack(side="left", padx=(6, 0))
 
@@ -112,18 +127,19 @@ class StatsPanel(tk.Frame):
         self.redraw(force=True)
 
     def redraw(self, changed_fields=None, force=False):
-        if force or changed_fields is None or "money" in changed_fields:
-            if force or self._rendered.get("money") != self.pet.money:
-                self._rendered["money"] = self.pet.money
+        if force or changed_fields is None or PetField.MONEY in changed_fields:
+            if force or self._rendered.get(PetField.MONEY) != self.pet.money:
+                self._rendered[PetField.MONEY] = self.pet.money
                 self.money_label.configure(text=f"{self.pet.money}$")
 
-        if force or changed_fields is None or "high_score" in changed_fields:
-            if force or self._rendered.get("high_score") != self.pet.high_score:
-                self._rendered["high_score"] = self.pet.high_score
+        if force or changed_fields is None or PetField.HIGH_SCORE in changed_fields:
+            if force or self._rendered.get(PetField.HIGH_SCORE) != self.pet.high_score:
+                self._rendered[PetField.HIGH_SCORE] = self.pet.high_score
                 self.record_label.configure(text=f"{self.pet.high_score} pkt")
 
         for stat in STAT_LABELS:
-            if not force and changed_fields is not None and stat not in changed_fields:
+            stat_field = PetField(stat.value)
+            if not force and changed_fields is not None and stat_field not in changed_fields and stat not in changed_fields:
                 continue
             raw_val = float(getattr(self.pet, stat))
             rounded_val = round(raw_val)
@@ -150,10 +166,9 @@ class StatsPanel(tk.Frame):
                 self._visual[stat] = new_val
                 self._apply_bar(stat, new_val)
 
-    def _apply_bar(self, stat: str, value: float):
+    def _apply_bar(self, stat: StatType, value: float):
         canvas, fill_id, _ = self._stat_rows[stat]
         clamped = max(0.0, min(100.0, value))
         width = max(0.0, (clamped / 100.0) * self.BAR_W)
         canvas.coords(fill_id, 0, 0, width, self.BAR_H)
         canvas.itemconfigure(fill_id, fill=theme.stat_color(clamped))
-

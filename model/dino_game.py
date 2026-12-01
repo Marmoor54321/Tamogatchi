@@ -1,6 +1,11 @@
 import random
+from enum import StrEnum
 
-class PropType:
+from model.enums import GameEvent
+from model.observer import Observable
+
+
+class PropType(StrEnum):
     PLAYER_RUN_1 = "player_run_1"
     PLAYER_RUN_2 = "player_run_2"
     PLAYER_JUMP = "player_jump"
@@ -13,9 +18,10 @@ class PropType:
     GROUND = "ground"
     CLOUD = "cloud"
 
+
 class Entity:
 
-    def __init__(self, prop_id: str, x: float, y: float, width: int, height: int):
+    def __init__(self, prop_id: PropType, x: float, y: float, width: int, height: int):
         self.prop_id = prop_id
         self.x = float(x)
         self.y = float(y)
@@ -35,11 +41,13 @@ class Entity:
         vertical_overlap = (self.y < other.top) and (self.top > other.y)
         return horizontal_overlap and vertical_overlap
 
+
 class Obstacle(Entity):
 
-    def __init__(self, prop_id: str, x: float, y: float, width: int, height: int):
+    def __init__(self, prop_id: PropType, x: float, y: float, width: int, height: int):
         super().__init__(prop_id, x, y, width, height)
         self.passed = False
+
 
 class Cloud(Entity):
 
@@ -47,8 +55,10 @@ class Cloud(Entity):
         super().__init__(PropType.CLOUD, x, y, width, height)
         self.speed = speed
 
-class DinoGame:
 
+class DinoGame(Observable):
+
+    DEFAULT_TRACK_WIDTH = 58
     MONEY_PER_OBSTACLE = 10
     JUMP_VELOCITY = 11.1
     GRAVITY = 22.0
@@ -64,7 +74,8 @@ class DinoGame:
     ]
     HIGH_OBSTACLE_THRESHOLD = 10
 
-    def __init__(self, track_width: int = 60, high_score: int = 0):
+    def __init__(self, track_width: int = DEFAULT_TRACK_WIDTH, high_score: int = 0):
+        super().__init__()
         self.track_width = track_width
         self.initial_high_score = high_score
         self.high_score = high_score
@@ -118,6 +129,7 @@ class DinoGame:
         if not self.is_jumping and self.player_y <= 0.01:
             self.player_vy = self.JUMP_VELOCITY
             self.is_jumping = True
+            self.notify_observers(GameEvent.MINIGAME_UPDATED, self)
 
     def update(self, dt: float):
         if self.is_game_over:
@@ -170,6 +182,10 @@ class DinoGame:
                 self.is_game_over = True
                 break
 
+        self.notify_observers(GameEvent.MINIGAME_UPDATED, self)
+        if self.is_game_over:
+            self.notify_observers(GameEvent.MINIGAME_GAME_OVER, self)
+
     def _spawn_obstacle(self):
         if self.score >= self.HIGH_OBSTACLE_THRESHOLD:
             templates = self.LOW_OBSTACLE_TEMPLATES + self.HIGH_OBSTACLE_TEMPLATES
@@ -178,4 +194,3 @@ class DinoGame:
 
         prop_id, width, height = random.choice(templates)
         self.obstacles.append(Obstacle(prop_id, x=self.track_width, y=0.0, width=width, height=height))
-

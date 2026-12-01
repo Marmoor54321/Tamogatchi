@@ -1,5 +1,6 @@
 import time
 import tkinter as tk
+from view.common import MessageStyle
 from view.gui import theme
 from view.gui.pet_sprites import draw_minigame_entity
 
@@ -40,13 +41,13 @@ class MinigamePanel(tk.Frame):
 
         self.record_label = tk.Label(
             hud, text="Rekord: 0", font=theme.FONT_BODY_BOLD,
-            bg=theme.BG_PANEL_INNER, fg=theme.STYLE_COLORS["info"],
+            bg=theme.BG_PANEL_INNER, fg=theme.STYLE_COLORS[MessageStyle.INFO],
         )
         self.record_label.pack(side="left", padx=(0, 18))
 
         self.money_label = tk.Label(
             hud, text="Zdobyte monety: +0$", font=theme.FONT_BODY_BOLD,
-            bg=theme.BG_PANEL_INNER, fg=theme.STYLE_COLORS["money"],
+            bg=theme.BG_PANEL_INNER, fg=theme.STYLE_COLORS[MessageStyle.MONEY],
         )
         self.money_label.pack(side="left")
 

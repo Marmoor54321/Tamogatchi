@@ -1,8 +1,13 @@
 import tkinter as tk
-from view.common import action_label, describe_action, is_action_available
+
+from controller.types import ActionType, MenuId
+from view.common import MENU_TITLES, UiText, action_label, describe_action, is_action_available
 from view.gui import theme
 
+
 class MenuPanel(tk.Frame):
+
+    BUTTON_BORDER = 2
 
     def __init__(self, parent, pet, shop, on_hover, on_select):
         super().__init__(
@@ -18,6 +23,7 @@ class MenuPanel(tk.Frame):
         self.on_hover = on_hover
         self.on_select = on_select
 
+        self.menu_id = MenuId.MAIN
         self.items = []
         self.selected_idx = 0
         self._rendered_items = None
@@ -27,13 +33,14 @@ class MenuPanel(tk.Frame):
         header = tk.Frame(self, bg=theme.BG_PANEL)
         header.pack(fill="x", pady=(0, 8))
 
-        tk.Label(
+        self.title_label = tk.Label(
             header,
-            text="Akcje",
+            text=UiText.ACTIONS.value,
             font=theme.FONT_SUBTITLE,
             bg=theme.BG_PANEL,
             fg=theme.TEXT_PRIMARY,
-        ).pack(side="left")
+        )
+        self.title_label.pack(side="left")
 
         self.hint_label = tk.Label(
             header,
@@ -46,7 +53,15 @@ class MenuPanel(tk.Frame):
 
         max_items = max(4, len(self.shop.items) + 2, len(self.shop.skin_prices) + 1)
         self._max_rows = (max_items + 3) // 4
-        sample = tk.Button(self, text="Sample", font=theme.FONT_BODY_BOLD, padx=12, pady=10, bd=0)
+        sample = tk.Button(
+            self,
+            text="Sample",
+            font=theme.FONT_BODY_BOLD,
+            padx=12,
+            pady=10,
+            bd=0,
+            highlightthickness=self.BUTTON_BORDER,
+        )
         self._row_h = sample.winfo_reqheight() + 8
         sample.destroy()
 
@@ -60,15 +75,19 @@ class MenuPanel(tk.Frame):
         for r in range(self._max_rows):
             self.btn_container.rowconfigure(r, minsize=self._row_h)
 
-    def set_items(self, items, selected_idx):
+    def set_items(self, menu_id: MenuId, items, selected_idx: int):
+        self.menu_id = menu_id
         self.items = list(items)
         self.selected_idx = selected_idx
+        title = UiText.ACTIONS.value if menu_id == MenuId.MAIN else MENU_TITLES.get(menu_id, UiText.ACTIONS.value)
+        if self.title_label.cget("text") != title:
+            self.title_label.configure(text=title)
 
     def hovered_skin(self):
         if 0 <= self.selected_idx < len(self.items):
             action = self.items[self.selected_idx]
-            if action.startswith("skin:"):
-                return action[len("skin:"):]
+            if action.kind == ActionType.SELECT_SKIN:
+                return action.target
         return None
 
     def describe_hovered(self):
@@ -84,9 +103,12 @@ class MenuPanel(tk.Frame):
 
         cols = min(4, max(1, len(self.items)))
         for c in range(4):
-            self.btn_container.columnconfigure(c, weight=1 if c < cols else 0)
+            if c < cols:
+                self.btn_container.columnconfigure(c, weight=1, uniform="menu_col")
+            else:
+                self.btn_container.columnconfigure(c, weight=0, uniform="")
 
-        for idx, action in enumerate(self.items):
+        for idx, _action in enumerate(self.items):
             r, c = divmod(idx, 4)
             btn = tk.Button(
                 self.btn_container,
@@ -94,6 +116,7 @@ class MenuPanel(tk.Frame):
                 font=theme.FONT_BODY_BOLD,
                 relief="flat",
                 bd=0,
+                highlightthickness=self.BUTTON_BORDER,
                 cursor="hand2",
                 padx=12,
                 pady=10,
@@ -115,7 +138,7 @@ class MenuPanel(tk.Frame):
             label = action_label(action, self.pet, self.shop)
             available = is_action_available(action, self.pet, self.shop)
             selected = idx == self.selected_idx
-            is_red = action in theme.RED_ACTIONS
+            is_red = action.kind in theme.RED_ACTIONS
             state = (label, available, selected, is_red)
 
             if not force and self._button_states[idx] == state:
@@ -123,7 +146,7 @@ class MenuPanel(tk.Frame):
             self._button_states[idx] = state
 
             btn = self._buttons[idx]
-            display_text = f"▸ {label}" if selected else label
+            display_text = f"▸ {label} " if selected else f"  {label} "
 
             if is_red:
                 bg = theme.BTN_RED_SELECTED_BG if selected else theme.BTN_RED_BG
@@ -152,8 +175,7 @@ class MenuPanel(tk.Frame):
                 fg=fg,
                 activebackground=active_bg,
                 activeforeground=fg,
-                highlightthickness=2 if selected else 1,
+                highlightthickness=self.BUTTON_BORDER,
                 highlightbackground=hl_col,
                 highlightcolor=hl_col,
             )
-

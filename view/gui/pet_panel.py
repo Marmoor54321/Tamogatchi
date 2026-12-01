@@ -1,17 +1,27 @@
+from enum import Enum
 import math
 import random
 import tkinter as tk
-from view.common import MOOD_CAPTIONS, skin_name
+
+from model.enums import PetMood
+from view.common import MOOD_CAPTIONS, MessageStyle, skin_name
 from view.gui import theme
 from view.gui.pet_sprites import draw_pet_body
 
+
+class ReactionType(Enum):
+    FEED = "feed"
+    RESURRECT = "resurrect"
+
+
 MOOD_DISPLAY = {
-    "happy": ("Szczęśliwy", "good"),
-    "sad": ("Smutny", "warn"),
-    "sleepy": ("Śpiący", "sleepy"),
-    "asleep": ("Śpi... +1 energii / 2 s", "sleepy"),
-    "dead": ("Nie żyje", "bad"),
+    PetMood.HAPPY: ("Szczęśliwy", MessageStyle.GOOD),
+    PetMood.SAD: ("Smutny", MessageStyle.WARN),
+    PetMood.SLEEPY: ("Śpiący", MessageStyle.SLEEPY),
+    PetMood.ASLEEP: ("Śpi... +1 energii / 2 s", MessageStyle.SLEEPY),
+    PetMood.DEAD: ("Nie żyje", MessageStyle.BAD),
 }
+
 
 class PetPanel(tk.Frame):
 
@@ -86,7 +96,7 @@ class PetPanel(tk.Frame):
             text="",
             font=theme.FONT_SUBTITLE,
             bg=theme.BG_PANEL,
-            fg=theme.STYLE_COLORS["good"],
+            fg=theme.STYLE_COLORS[MessageStyle.GOOD],
             pady=6,
         )
         self.mood_label.pack(fill="x")
@@ -95,12 +105,15 @@ class PetPanel(tk.Frame):
 
     def _effective_skin_and_caption(self):
         mood = self.pet.mood
-        caption, style_name = MOOD_DISPLAY.get(mood, (MOOD_CAPTIONS.get(mood, mood), "text"))
+        caption, style_name = MOOD_DISPLAY.get(
+            mood,
+            (MOOD_CAPTIONS.get(mood, str(mood)), MessageStyle.TEXT),
+        )
         skin_id = self.pet.active_skin
         if self.preview_skin:
             skin_id = self.preview_skin
             caption = f"Podgląd: {skin_name(self.preview_skin)}"
-            style_name = "info"
+            style_name = MessageStyle.INFO
         return skin_id, mood, caption, style_name
 
     def redraw(self, force=False):
@@ -137,16 +150,16 @@ class PetPanel(tk.Frame):
             float(h) if h > 50 else float(self.STAGE_H),
         )
 
-    def _draw_backdrop(self, mood: str):
+    def _draw_backdrop(self, mood: PetMood):
         c = self.canvas
         c.delete("backdrop")
         w, h = self._stage_size()
 
-        if mood == "asleep":
+        if mood == PetMood.ASLEEP:
             sky, floor = "#0F172A", "#1E293B"
-        elif mood == "dead":
+        elif mood == PetMood.DEAD:
             sky, floor = "#1F1B24", "#27272A"
-        elif mood == "sad":
+        elif mood == PetMood.SAD:
             sky, floor = "#1E293B", "#263244"
         else:
             sky, floor = "#1B2A4A", "#1F3A3D"
@@ -155,21 +168,30 @@ class PetPanel(tk.Frame):
         c.create_rectangle(0, h * 0.76, w, h, fill=floor, outline="", tags="backdrop")
         c.create_line(0, h * 0.76, w, h * 0.76, fill=theme.BORDER_SUBTLE, width=2, tags="backdrop")
 
-        if mood == "asleep":
+        if mood == PetMood.ASLEEP:
             c.create_oval(24, 20, 56, 52, fill="#FDE68A", outline="", tags="backdrop")
             c.create_oval(33, 16, 63, 46, fill=sky, outline="", tags="backdrop")
             for fx, fy in ((0.33, 0.14), (0.50, 0.09), (0.73, 0.17), (0.88, 0.11), (0.27, 0.30)):
                 sx, sy = w * fx, h * fy
                 c.create_oval(sx, sy, sx + 3, sy + 3, fill="#E2E8F0", outline="", tags="backdrop")
-        elif mood == "happy":
+        elif mood == PetMood.HAPPY:
             for fx, fy in ((0.12, 0.13), (0.86, 0.16), (0.78, 0.32)):
                 sx, sy = w * fx, h * fy
                 c.create_oval(sx, sy, sx + 4, sy + 4, fill="#38BDF8", outline="", tags="backdrop")
-        elif mood == "dead":
+        elif mood == PetMood.DEAD:
             gx = w * 0.80
             gy = h * 0.76
-            c.create_arc(gx - 24, gy - 50, gx + 24, gy + 4, start=0, extent=180,
-                         fill="#475569", outline="#64748B", tags="backdrop")
+            c.create_arc(
+                gx - 24,
+                gy - 50,
+                gx + 24,
+                gy + 4,
+                start=0,
+                extent=180,
+                fill="#475569",
+                outline="#64748B",
+                tags="backdrop",
+            )
             c.create_rectangle(gx - 24, gy - 23, gx + 24, gy, fill="#475569", outline="#64748B", tags="backdrop")
             c.create_text(gx, gy - 15, text="RIP", fill="#CBD5E1", font=theme.FONT_SMALL, tags="backdrop")
 
@@ -214,7 +236,7 @@ class PetPanel(tk.Frame):
             "max_life": 1.05,
         })
 
-    def _draw_pet(self, skin_id: str, mood: str, blink: bool):
+    def _draw_pet(self, skin_id, mood: PetMood, blink: bool):
         c = self.canvas
         w, h = self._stage_size()
         c.delete("pet")
@@ -222,9 +244,13 @@ class PetPanel(tk.Frame):
         scale = min(w / self.STAGE_W, h / self.STAGE_H)
         c.delete("pet_shadow")
         c.create_oval(
-            w / 2 - 42 * scale, h * 0.77,
-            w / 2 + 42 * scale, h * 0.85,
-            fill="#0B1120", outline="", tags="pet_shadow",
+            w / 2 - 42 * scale,
+            h * 0.77,
+            w / 2 + 42 * scale,
+            h * 0.85,
+            fill="#0B1120",
+            outline="",
+            tags="pet_shadow",
         )
         draw_pet_body(
             c,
@@ -239,11 +265,11 @@ class PetPanel(tk.Frame):
         )
         c.tag_raise("particles")
 
-    def trigger_reaction(self, kind: str):
+    def trigger_reaction(self, kind: ReactionType):
         w, h = self._stage_size()
         cx, cy = w / 2, h * 0.35
-        symbol = "❤" if kind == "feed" else "✨"
-        color = "#FB7185" if kind == "feed" else "#FACC15"
+        symbol = "❤" if kind == ReactionType.FEED else "✨"
+        color = "#FB7185" if kind == ReactionType.FEED else "#FACC15"
         for _ in range(5):
             px = cx + random.uniform(-35, 35)
             py = cy + random.uniform(-10, 15)
@@ -263,11 +289,10 @@ class PetPanel(tk.Frame):
             return
         self._anim_time += dt
         mood = self.pet.mood
-        skin_id = self.preview_skin or self.pet.active_skin
 
-        if mood == "dead":
+        if mood == PetMood.DEAD:
             target_bob = 6.0
-        elif mood == "asleep":
+        elif mood == PetMood.ASLEEP:
             target_bob = math.sin(self._anim_time * 1.6) * 2.0
         else:
             target_bob = math.sin(self._anim_time * 3.0) * 3.5
@@ -289,7 +314,7 @@ class PetPanel(tk.Frame):
             if move_y:
                 self._bob_offset = target_bob
 
-        if mood in ("happy", "sad"):
+        if mood in (PetMood.HAPPY, PetMood.SAD):
             self._blink_timer -= dt
             if self._blink_timer <= 0:
                 self._is_blinking = not self._is_blinking
@@ -299,7 +324,7 @@ class PetPanel(tk.Frame):
             self._is_blinking = False
             self.redraw()
 
-        if mood == "asleep":
+        if mood == PetMood.ASLEEP:
             self._sleep_spawn_timer -= dt
             if self._sleep_spawn_timer <= 0:
                 self._sleep_spawn_timer = 0.85
@@ -307,8 +332,12 @@ class PetPanel(tk.Frame):
                 sx = w / 2 + random.uniform(22, 36)
                 sy = h * 0.34
                 item_id = self.canvas.create_text(
-                    sx, sy, text=random.choice(("Z", "z")), fill="#A5B4FC",
-                    font=("Segoe UI", random.choice((11, 13)), "bold"), tags="particles"
+                    sx,
+                    sy,
+                    text=random.choice(("Z", "z")),
+                    fill="#A5B4FC",
+                    font=("Segoe UI", random.choice((11, 13)), "bold"),
+                    tags="particles",
                 )
                 self._particles.append({
                     "id": item_id,
@@ -328,4 +357,3 @@ class PetPanel(tk.Frame):
                     self.canvas.move(p["id"], p["vx"] * dt, p["vy"] * dt)
                     alive.append(p)
             self._particles = alive
-

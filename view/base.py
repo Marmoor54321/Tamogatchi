@@ -1,31 +1,48 @@
+from abc import ABC, abstractmethod
+from collections.abc import Callable
+
+from controller.types import MenuAction, MenuId, UserCommand
+from model.dino_game import DinoGame
 from model.observer import Observer
 
-class GameView(Observer):
 
-    def show_menu(self, items, selected_idx):
-        raise NotImplementedError
+class GameView(Observer, ABC):
 
-    def get_command(self):
-        return None
-
-    def render(self, dt=0.0):
+    @abstractmethod
+    def start_loop(
+        self,
+        on_start: Callable[[], None],
+        on_tick: Callable[[float], None],
+        on_command: Callable[[UserCommand], None],
+        on_close: Callable[[], None],
+    ) -> None:
         pass
 
-    def ask_pet_name(self, current_name, is_resurrection=False):
-        return None
-
-    def start_minigame(self, game):
-        raise NotImplementedError
-
-    def get_minigame_command(self):
-        return None
-
-    def draw_minigame(self, game):
-        raise NotImplementedError
-
-    def show_minigame_game_over(self, game):
+    @abstractmethod
+    def stop_loop(self) -> None:
         pass
 
-    def end_minigame(self):
-        raise NotImplementedError
+    @abstractmethod
+    def show_menu(
+        self,
+        menu_id: MenuId,
+        items: list[MenuAction],
+        selected_idx: int,
+    ) -> None:
+        pass
 
+    @abstractmethod
+    def ask_pet_name(self, current_name: str, is_resurrection: bool = False) -> str | None:
+        pass
+
+    @abstractmethod
+    def open_minigame(self, game: DinoGame) -> None:
+        pass
+
+    @abstractmethod
+    def show_minigame_game_over(self, game: DinoGame) -> None:
+        pass
+
+    @abstractmethod
+    def close_minigame(self) -> None:
+        pass

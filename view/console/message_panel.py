@@ -1,12 +1,14 @@
+from view.common import MessageStyle, UiText
 from view.console.layout import MESSAGE_BOX
 from view.console.panel import Panel
+
 
 class MessagePanel(Panel):
 
     def __init__(self, canvas):
-        super().__init__(canvas, MESSAGE_BOX, "Komunikat")
+        super().__init__(canvas, MESSAGE_BOX, UiText.MESSAGE.value)
         self.text = ""
-        self.style_name = "info"
+        self.style_name = MessageStyle.INFO
         self.hint = None
 
     def set(self, text, style_name):
@@ -24,4 +26,3 @@ class MessagePanel(Panel):
         else:
             text, style_name = f"> {self.text}", self.style_name
         self.canvas.put(y + 1, x + 2, text[: w - 4], self.canvas.style[style_name])
-

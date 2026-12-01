@@ -1,5 +1,4 @@
-import curses
-
+from view.common import UiText
 from view.console.canvas import acs
 from view.console.layout import SCREEN_H, SCREEN_W, TOO_SMALL
 from view.minigame_props import PROPS, get_player_prop
@@ -7,6 +6,7 @@ from view.minigame_props import PROPS, get_player_prop
 GROUND_ROW = 10
 TOP_ROW = 3
 HINT = "Spacja / Strzalka w gore: SKOK       Esc / q: WYJSCIE"
+
 
 class MinigameScreen:
 
@@ -22,7 +22,7 @@ class MinigameScreen:
             c.refresh()
             return
 
-        c.draw_box((0, 0, SCREEN_H, SCREEN_W), "Mini-gra: Zabawa (Chrome Dino)")
+        c.draw_box((0, 0, SCREEN_H, SCREEN_W), UiText.MINIGAME_TITLE.value)
 
         status = f"Wynik: {game.score}    Rekord: {game.high_score}    Zdobyte monety: +{game.money_earned}$"
         c.put(1, 3, status, s["title"])
@@ -67,15 +67,18 @@ class MinigameScreen:
         box_y = (SCREEN_H - box_h) // 2
         box_x = (SCREEN_W - box_w) // 2
         box = (box_y, box_x, box_h, box_w)
-        c.draw_box(box, "KONIEC GRY!")
+        c.draw_box(box, UiText.GAME_OVER.value)
         c.clear_inside(box)
 
         c.put(box_y + 2, box_x + 4, f"Przeskoczone przeszkody: {game.score}", s["info"])
-        c.put(box_y + 3, box_x + 4, f"Zdobyte monety:          +{game.money_earned}$",
-              s["good"] if game.money_earned > 0 else s["text"])
+        c.put(
+            box_y + 3,
+            box_x + 4,
+            f"Zdobyte monety:          +{game.money_earned}$",
+            s["good"] if game.money_earned > 0 else s["text"],
+        )
         c.put(box_y + 4, box_x + 4, f"Najlepszy wynik (Rekord): {game.high_score}", s["title"])
         if game.is_new_high_score and game.score > 0:
             c.put(box_y + 5, box_x + 4, "*** NOWY REKORD! GRATULACJE! ***", s["good"])
         c.put(box_y + 7, box_x + 4, "Nacisnij dowolny klawisz, aby wrocic...", s["hint"])
         c.refresh()
-

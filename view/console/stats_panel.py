@@ -1,4 +1,4 @@
-from view.common import STAT_LABELS
+from view.common import STAT_LABELS, UiText
 from view.console.canvas import acs
 from view.console.layout import STATS_BOX
 from view.console.panel import Panel
@@ -6,10 +6,11 @@ from view.console.panel import Panel
 BAR_WIDTH = 15
 LABEL_WIDTH = 10
 
+
 class StatsPanel(Panel):
 
     def __init__(self, canvas, pet):
-        super().__init__(canvas, STATS_BOX, "Statystyki")
+        super().__init__(canvas, STATS_BOX, UiText.STATS.value)
         self.pet = pet
 
     def draw_content(self):
@@ -32,4 +33,3 @@ class StatsPanel(Panel):
         c.hline(y, bar_x, acs("BLOCK", "#") | c.stat_style(value), filled)
         c.hline(y, bar_x + filled, acs("CKBOARD", "-") | c.style["empty"], BAR_WIDTH - filled)
         c.put(y, bar_x + BAR_WIDTH, f"{value:4}%", c.stat_style(value))
-
